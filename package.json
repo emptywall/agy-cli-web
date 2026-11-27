@@ -2,6 +2,23 @@
   "name": "agy-web",
   "version": "1.0.0",
   "description": "Self-hosted Web Management Console for Antigravity CLI (agy)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/emptywall/agy-cli-web.git"
+  },
+  "homepage": "https://github.com/emptywall/agy-cli-web#readme",
+  "bugs": {
+    "url": "https://github.com/emptywall/agy-cli-web/issues"
+  },
+  "keywords": [
+    "antigravity",
+    "agy",
+    "cli",
+    "web-console",
+    "acp",
+    "ai-agent"
+  ],
   "type": "module",
   "main": "server.mjs",
   "scripts": {
