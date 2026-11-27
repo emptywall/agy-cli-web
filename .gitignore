@@ -1,0 +1,13 @@
+# Secrets & runtime credentials
+.auth-token
+access-url.txt
+
+# Runtime artifacts & logs
+.agy-web.pid
+logs/
+*.log
+
+# Backups & OS files
+*.bak*
+.DS_Store
+node_modules/

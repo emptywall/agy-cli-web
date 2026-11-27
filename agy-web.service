@@ -1,0 +1,17 @@
+[Unit]
+Description=Antigravity CLI Web Console (agy-web)
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=/home/ubuntu/antigravity/web
+EnvironmentFile=-/home/ubuntu/antigravity/web/agy-web.env
+ExecStart=/usr/bin/node /home/ubuntu/antigravity/web/server.mjs
+StandardOutput=append:/home/ubuntu/antigravity/web/logs/agy-web.log
+StandardError=append:/home/ubuntu/antigravity/web/logs/agy-web.log
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

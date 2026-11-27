@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Antigravity · Web Console</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Auth Gate Overlay (macOS Lock Screen Style) -->
+  <div id="auth-overlay" class="auth-overlay hidden">
+    <div class="auth-card">
+      <div class="brand-badge large">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L3 7l9 5 9-5-9-5z"/><path d="M3 17l9 5 9-5"/><path d="M3 12l9 5 9-5"/></svg>
+      </div>
+      <h1>Antigravity</h1>
+      <p class="muted">请输入访问密钥（保存在 <code>web/access-url.txt</code>）解锁控制台，验证后 30 天内免重复输入。</p>
+      <form id="auth-form" class="stack">
+        <input id="auth-token-input" type="password" placeholder="输入访问 Token..." autocomplete="current-password" required />
+        <button type="submit" class="btn btn-primary btn-lg">解锁控制台</button>
+      </form>
+      <p id="auth-error" class="error-text hidden"></p>
+    </div>
+  </div>
+
+  <!-- Mobile Slide-Over Backdrop -->
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+  <!-- App Shell -->
+  <div id="app-shell" class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo-row">
+          <span class="brand-badge">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L3 7l9 5 9-5-9-5z"/><path d="M3 17l9 5 9-5"/><path d="M3 12l9 5 9-5"/></svg>
+          </span>
+          <div>
+            <div class="brand-title">Antigravity</div>
+            <div class="brand-sub" id="cli-version-badge">CLI Web Console</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="workspace-box">
+        <div class="switcher-row">
+          <span class="field-label" style="margin:0;">当前账号</span>
+          <button id="manage-accounts-btn" class="link-btn" title="管理多账号">管理</button>
+        </div>
+        <select id="sidebar-account-select" class="sidebar-select" title="快速切换账号"></select>
+        <div class="switcher-row" style="margin-top:8px;">
+          <span class="field-label" style="margin:0;">当前工作区</span>
+          <button id="manage-workspaces-btn" class="link-btn" title="管理多工作区">管理</button>
+        </div>
+        <select id="sidebar-workspace-select" class="sidebar-select" title="快速切换工作区"></select>
+      </div>
+
+      <div class="sidebar-section-label">导航</div>
+      <nav class="nav-list" id="nav-list">
+        <button class="nav-item active" data-view="chat">
+          <span class="nav-icon blue">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          </span>
+          <span>对话工作台</span>
+        </button>
+        <button class="nav-item" data-view="conversations">
+          <span class="nav-icon purple">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+          </span>
+          <span>会话与产物</span>
+        </button>
+        <button class="nav-item" data-view="accounts">
+          <span class="nav-icon rose">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </span>
+          <span>账号与工作区</span>
+        </button>
+        <button class="nav-item" data-view="extensions">
+          <span class="nav-icon orange">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          </span>
+          <span>扩展与规则</span>
+        </button>
+        <button class="nav-item" data-view="workspace">
+          <span class="nav-icon teal">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          </span>
+          <span>文件与 Git</span>
+        </button>
+        <button class="nav-item" data-view="terminal">
+          <span class="nav-icon green">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          </span>
+          <span>实时终端</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span class="nav-icon gray">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </span>
+          <span>偏好设置</span>
+        </button>
+        <button class="nav-item" data-view="system">
+          <span class="nav-icon indigo">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </span>
+          <span>系统与远程</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="quota-box" id="sidebar-quota-box">
+          <div class="quota-header">
+            <span class="field-label" style="margin:0;">模型配额</span>
+            <button id="quota-refresh-btn" class="quota-refresh-btn" title="刷新剩余额度">↻</button>
+          </div>
+          <div id="sidebar-quota-body" class="quota-body">
+            <div class="muted">加载额度中...</div>
+          </div>
+        </div>
+
+        <div class="sidebar-bottom-bar">
+          <div class="status-pill" id="acp-status-pill">
+            <span class="dot"></span>
+            <span id="acp-status-text">ACP 未初始化</span>
+          </div>
+          <div class="row gap-xs">
+            <button id="theme-toggle-btn" class="icon-btn" title="切换浅色 / 深色毛玻璃主题">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            </button>
+            <button id="logout-web-btn" class="icon-btn" title="锁定控制台">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="icon-btn mobile-only" aria-label="打开菜单">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="window-controls" aria-hidden="true">
+            <span class="win-dot red"></span>
+            <span class="win-dot yellow"></span>
+            <span class="win-dot green"></span>
+          </div>
+          <span class="badge mono" id="active-session-badge">未连接会话</span>
+        </div>
+        <div class="topbar-center">
+          <h1 class="view-heading" id="view-heading">对话工作台</h1>
+        </div>
+        <div class="topbar-controls">
+          <label class="inline-select" title="选择自定义 Agent (--agent)">
+            <span>Agent</span>
+            <select id="top-agent-select">
+              <option value="">默认</option>
+            </select>
+          </label>
+          <label class="inline-select" title="切换模型">
+            <span>模型</span>
+            <select id="top-model-select"></select>
+          </label>
+          <label class="inline-select" title="思考深度">
+            <span>思考</span>
+            <select id="top-effort-select">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high" selected>High</option>
+              <option value="xhigh">XHigh</option>
+              <option value="max">Max</option>
+            </select>
+          </label>
+          <label class="inline-select" title="Agent 模式">
+            <span>模式</span>
+            <select id="top-mode-select">
+              <option value="default">Default</option>
+              <option value="accept-edits">Accept edits</option>
+              <option value="plan">Plan</option>
+              <option value="auto">Auto (沙箱)</option>
+            </select>
+          </label>
+          <button id="new-chat-btn" class="btn btn-sm btn-primary">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            新对话
+          </button>
+        </div>
+      </header>
+
+      <main id="view-container" class="view-container"></main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

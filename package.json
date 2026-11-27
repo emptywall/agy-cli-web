@@ -1,0 +1,14 @@
+{
+  "name": "agy-web",
+  "version": "1.0.0",
+  "description": "Self-hosted Web Management Console for Antigravity CLI (agy)",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/server.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
