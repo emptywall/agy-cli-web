@@ -1,3 +1,4 @@
+import { initGlisse } from '/lib/glisse.js';
 import {
   activateAccount,
   adoptServerWebPrefs,
@@ -599,4 +600,5 @@ document.getElementById('quota-refresh-btn')?.addEventListener('click', () => {
   loadQuota({ refresh: true });
 });
 
+initGlisse();
 bootstrap();

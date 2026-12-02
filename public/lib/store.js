@@ -320,7 +320,8 @@ export function toast(msg, isError = false) {
   const container = document.getElementById('toast-container');
   if (!container) return;
   const el = document.createElement('div');
-  el.className = `toast${isError ? ' error' : ''}`;
+  el.className = `toast lg-glass${isError ? ' error' : ''}`;
+  el.dataset.glassLayer = 'top';
   el.textContent = msg;
   container.appendChild(el);
   setTimeout(() => el.remove(), 4000);

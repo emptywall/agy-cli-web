@@ -114,7 +114,7 @@ function renderQueueBar() {
   }
   el.classList.remove('hidden');
   el.innerHTML = `
-    <div class="queue-banner">
+    <div class="queue-banner lg-glass">
       <div class="row" style="justify-content:space-between; gap:8px; flex-wrap:wrap;">
         <div class="row gap-xs">
           <span class="badge yellow">队列中 (${queuedPrompts.length})</span>
@@ -669,7 +669,7 @@ function renderMessagesAndPermissions() {
 
   if (state.messages.length === 0) {
     listEl.innerHTML = `
-      <div class="chat-empty-hero">
+      <div class="chat-empty-hero lg-glass">
         <div class="chat-empty-icon">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L3 7l9 5 9-5-9-5z"/><path d="M3 17l9 5 9-5"/><path d="M3 12l9 5 9-5"/></svg>
         </div>
@@ -730,7 +730,7 @@ function renderMessagesAndPermissions() {
       const tc = p.params?.toolCall || {};
       const opts = p.params?.options || [];
       return `
-        <div class="permission-card stack">
+        <div class="permission-card lg-glass stack">
           <div class="row" style="justify-content:space-between;">
             <strong>Agent 请求权限审批: ${escapeHtml(tc.title || tc.name || 'Tool Execution')}</strong>
             <span class="badge yellow">${escapeHtml(tc.kind || 'permission')}</span>
@@ -935,8 +935,8 @@ export function renderChatView(container) {
       <div id="chat-permissions" class="stack"></div>
       <div id="chat-queue-bar" class="stack hidden"></div>
 
-      <div class="chat-composer">
-        <div id="autocomplete-menu" class="autocomplete-menu hidden"></div>
+      <div class="chat-composer lg-glass" data-variant="regular">
+        <div id="autocomplete-menu" class="autocomplete-menu lg-glass hidden" data-glass-layer="top"></div>
         <div id="attachments-row" class="row gap-xs wrap"></div>
         <textarea id="chat-input" placeholder="发消息给 Antigravity... 运行中发送会自动排队或点「打断并发送」 (Enter 发送，Shift+Enter 换行)"></textarea>
         <div class="row" style="justify-content:space-between;">
@@ -951,7 +951,7 @@ export function renderChatView(container) {
           </div>
           <div class="row gap-xs">
             <button id="chat-interrupt-send-btn" class="btn btn-sm btn-danger hidden" title="中断当前回复并立即发送">打断并发送</button>
-            <button id="chat-send-btn" class="btn btn-primary send-pill-btn">
+            <button id="chat-send-btn" class="btn btn-primary send-pill-btn lg-glass" data-interactive>
               发送
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
             </button>
