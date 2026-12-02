@@ -116,7 +116,7 @@ export async function renderConversationsView(container) {
                     .slice(-30)
                     .map(
                       (row) =>
-                        `<pre class="mono" style="font-size:11px; border-bottom:1px solid var(--border); padding-bottom:6px; margin:0 0 6px; white-space:pre-wrap;">${escapeHtml(JSON.stringify(row))}</pre>`
+                        `<pre class="mono" style="font-size:11px; border-bottom:1px solid var(--border); padding-bottom:6px; margin:0 0 6px; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word;">${escapeHtml(JSON.stringify(row))}</pre>`
                     )
                     .join('')
                 : '<div class="muted">暂无 transcript.jsonl 日志</div>'
@@ -173,7 +173,7 @@ export async function renderConversationsView(container) {
             preview.innerHTML = `<div class="card-header"><span class="mono">${escapeHtml(art.path)}</span></div>${
               art.path.endsWith('.md')
                 ? renderMarkdown(art.content)
-                : `<pre class="mono" style="overflow:auto;">${escapeHtml(art.content)}</pre>`
+                : `<pre class="mono" style="overflow:auto; max-width:100%;">${escapeHtml(art.content)}</pre>`
             }`;
           } catch (err) {
             preview.innerHTML = `<div class="error-text">${escapeHtml(err.message)}</div>`;
