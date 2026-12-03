@@ -50,7 +50,7 @@ export async function renderAccountsView(container) {
 
   container.innerHTML = `
     <div class="tabs" id="acct-ws-tabs">
-      <button class="tab-btn ${activeTab === 'accounts' ? 'active' : ''}" data-tab="accounts">多账号管理</button>
+      <button class="tab-btn ${activeTab === 'accounts' ? 'active' : ''}" data-tab="accounts">认证与凭证</button>
       <button class="tab-btn ${activeTab === 'workspaces' ? 'active' : ''}" data-tab="workspaces">多工作区管理</button>
     </div>
     <div id="acct-ws-body" class="stack" style="flex:1; min-height:0;"></div>`;
@@ -71,7 +71,7 @@ export async function renderAccountsView(container) {
 }
 
 async function renderAccountsTab(el) {
-  el.innerHTML = '<div class="muted">正在加载账号列表...</div>';
+  el.innerHTML = '<div class="muted">正在加载认证配置...</div>';
   await loadAccounts();
   const accounts = state.accounts || [];
 
@@ -79,12 +79,12 @@ async function renderAccountsTab(el) {
     <div class="card stack">
       <div class="card-header wrap">
         <div>
-          <div class="card-title">已保存账号 (${accounts.length})</div>
-          <div class="muted">凭证保存在本机加密权限目录 (<code>0600</code>)，支持 Google OAuth 与 Gemini API Key 一键无缝切换并自动刷新配额。</div>
+          <div class="card-title">认证方式与凭证 (${accounts.length})</div>
+          <div class="muted">遵循 Google Antigravity 服务条款：不拷贝、不存储、不覆写官方 OAuth Token，不支持多 Google 个人号轮换。仅在本机官方 CLI 原生登录态与您自行添加的官方 <code>GEMINI_API_KEY</code> 之间切换。</div>
         </div>
         <div class="row gap-xs wrap">
-          <button id="acc-sync-cli-btn" class="btn btn-sm">同步本机 CLI 登录态</button>
-          <button id="acc-oauth-login-btn" class="btn btn-sm btn-primary">+ 登录新 Google 账号</button>
+          <button id="acc-refresh-btn" class="btn btn-sm">刷新本机登录态</button>
+          <button id="acc-oauth-login-btn" class="btn btn-sm btn-primary">本机 CLI 登录 (agy acp --login)</button>
         </div>
       </div>
 
@@ -95,6 +95,7 @@ async function renderAccountsTab(el) {
                 .map((a) => {
                   const initial = (a.name || a.email || 'A').trim().charAt(0).toUpperCase();
                   const isApiKey = a.authType === 'gemini-api-key';
+                  const isSystem = Boolean(a.isSystem);
                   return `
                   <div class="entity-card ${a.isActive ? 'active' : ''}" data-acc-id="${escapeHtml(a.id)}">
                     <div class="row" style="justify-content:space-between; gap:8px;">
@@ -104,9 +105,17 @@ async function renderAccountsTab(el) {
                           <div class="row gap-xs wrap">
                             <strong>${escapeHtml(a.name)}</strong>
                             ${a.isActive ? '<span class="badge green">当前使用</span>' : ''}
-                            <span class="badge ${isApiKey ? 'yellow' : 'purple'}">${isApiKey ? 'Gemini API Key' : escapeHtml(a.authMethod || 'Google OAuth')}</span>
+                            ${
+                              isSystem
+                                ? `<span class="badge purple">官方原生 CLI</span><span class="badge ${a.loggedIn ? 'green' : 'yellow'}">${a.loggedIn ? '已登录' : '未登录'}</span>`
+                                : `<span class="badge yellow">Gemini API Key</span>`
+                            }
                           </div>
-                          <div class="muted mono" style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(a.email || a.maskedKey || '已保存 OAuth 凭证')}</div>
+                          <div class="muted mono" style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(
+                            isSystem
+                              ? a.email || (a.loggedIn ? '原生 CLI OAuth 已登录' : '未登录官方 CLI')
+                              : a.maskedKey || '已保存 API Key'
+                          )}</div>
                         </div>
                       </div>
                     </div>
@@ -118,16 +127,20 @@ async function renderAccountsTab(el) {
                         ${
                           a.isActive
                             ? '<button class="btn btn-sm" disabled>使用中</button>'
-                            : `<button class="btn btn-sm btn-primary" data-acc-act="activate" data-id="${escapeHtml(a.id)}">切换使用</button>`
+                            : `<button class="btn btn-sm btn-primary" data-acc-act="activate" data-id="${escapeHtml(a.id)}">${isSystem ? '切回本机 CLI 登录' : '切换使用'}</button>`
                         }
-                        <button class="btn btn-sm" data-acc-act="edit" data-id="${escapeHtml(a.id)}">编辑</button>
-                        <button class="btn btn-sm btn-danger" data-acc-act="delete" data-id="${escapeHtml(a.id)}">删除</button>
+                        ${
+                          isSystem
+                            ? ''
+                            : `<button class="btn btn-sm" data-acc-act="edit" data-id="${escapeHtml(a.id)}">编辑</button>
+                               <button class="btn btn-sm btn-danger" data-acc-act="delete" data-id="${escapeHtml(a.id)}">删除</button>`
+                        }
                       </div>
                     </div>
                   </div>`;
                 })
                 .join('')
-            : '<div class="muted">暂无已保存账号，请点击右上角登录 Google 账号或在下方添加 Gemini API Key。</div>'
+            : '<div class="muted">暂无可用认证方式。</div>'
         }
       </div>
     </div>
@@ -135,8 +148,8 @@ async function renderAccountsTab(el) {
     <div id="oauth-login-panel" class="card stack hidden">
       <div class="card-header wrap">
         <div>
-          <div class="card-title">交互式登录新 Google 账号 (<code>agy acp --login</code>)</div>
-          <div class="muted">已自动备份当前账号凭证；完成下方授权登录后，点击「保存刚登录的账号」即可纳入多账号列表。</div>
+          <div class="card-title">本机 CLI 交互式登录 (<code>agy acp --login</code>)</div>
+          <div class="muted">直接在本机终端运行官方 <code>agy acp --login</code> 完成授权；控制台不会拷贝或保存您的 OAuth Token。</div>
         </div>
         <button id="oauth-close-btn" class="btn btn-sm btn-ghost">关闭</button>
       </div>
@@ -145,25 +158,21 @@ async function renderAccountsTab(el) {
       <div class="row gap-xs wrap">
         <input id="oauth-code-input" type="text" placeholder="如终端提示输入授权码或按回车确认，可在此粘贴后发送..." style="flex:1; min-width:240px;" />
         <button id="oauth-send-btn" class="btn btn-sm">发送到终端</button>
-      </div>
-      <div class="row gap-xs wrap" style="border-top:1px solid var(--border); padding-top:10px;">
-        <input id="oauth-label-input" type="text" placeholder="给新账号起个名称（留空则自动用邮箱前缀）" style="max-width:260px;" />
-        <input id="oauth-note-input" type="text" placeholder="备注（如：备用账号 / 公司号）" style="max-width:240px;" />
-        <button id="oauth-capture-btn" class="btn btn-sm btn-primary">保存刚登录的账号</button>
+        <button id="oauth-refresh-btn" class="btn btn-sm btn-primary">登录完成，刷新状态</button>
       </div>
     </div>
 
     <div class="card stack">
       <div class="card-header">
         <div>
-          <div class="card-title">添加 Gemini API Key 账号</div>
-          <div class="muted">通过 Gemini Developer API Key 直连模型，切换时自动生效且不影响已保存的 Google OAuth 账号。</div>
+          <div class="card-title">添加 Gemini API Key 凭证</div>
+          <div class="muted">使用官方 Google AI Studio / GCP <code>GEMINI_API_KEY</code> 直连模型（官方推荐的超额替代方案），切换时自动生效且不修改本机 OAuth 登录文件。</div>
         </div>
       </div>
       <form id="add-apikey-form" class="grid-3" style="align-items:end;">
         <div>
-          <label class="field-label">账号名称</label>
-          <input id="apikey-name" type="text" placeholder="例如：Gemini Pro Key" required />
+          <label class="field-label">凭证名称</label>
+          <input id="apikey-name" type="text" placeholder="例如：Google AI Studio Key" required />
         </div>
         <div>
           <label class="field-label">GEMINI_API_KEY</label>
@@ -174,19 +183,14 @@ async function renderAccountsTab(el) {
             <label class="field-label">备注（可选）</label>
             <input id="apikey-note" type="text" placeholder="用途说明" />
           </div>
-          <button type="submit" class="btn btn-primary">添加账号</button>
+          <button type="submit" class="btn btn-primary">添加凭证</button>
         </div>
       </form>
     </div>`;
 
-  document.getElementById('acc-sync-cli-btn').addEventListener('click', async () => {
-    try {
-      await api('/api/accounts/oauth/capture', { method: 'POST', body: {} });
-      toast('已同步当前本机 CLI 登录态');
-      renderAccountsTab(el);
-    } catch (err) {
-      toast(err.message, true);
-    }
+  document.getElementById('acc-refresh-btn').addEventListener('click', async () => {
+    await renderAccountsTab(el);
+    toast('已刷新本机 CLI 登录状态');
   });
 
   document.getElementById('add-apikey-form').addEventListener('submit', async (e) => {
@@ -200,7 +204,7 @@ async function renderAccountsTab(el) {
           note: document.getElementById('apikey-note').value.trim(),
         },
       });
-      toast('Gemini API Key 账号已添加');
+      toast('Gemini API Key 凭证已添加');
       renderAccountsTab(el);
     } catch (err) {
       toast(err.message, true);
@@ -221,10 +225,10 @@ async function renderAccountsTab(el) {
         } catch (err) {
           toast(`切换失败: ${err.message}`, true);
           btn.disabled = false;
-          btn.textContent = '切换使用';
+          btn.textContent = acc?.isSystem ? '切回本机 CLI 登录' : '切换使用';
         }
       } else if (act === 'edit') {
-        const nextName = prompt('修改账号名称:', acc?.name || '');
+        const nextName = prompt('修改凭证名称:', acc?.name || '');
         if (nextName === null) return;
         const nextNote = prompt('修改备注:', acc?.note || '');
         if (nextNote === null) return;
@@ -233,16 +237,16 @@ async function renderAccountsTab(el) {
             method: 'PATCH',
             body: { name: nextName.trim(), note: nextNote.trim() },
           });
-          toast('账号信息已更新');
+          toast('凭证信息已更新');
           renderAccountsTab(el);
         } catch (err) {
           toast(err.message, true);
         }
       } else if (act === 'delete') {
-        if (!confirm(`确定删除已保存的账号「${acc?.name || id}」吗？`)) return;
+        if (!confirm(`确定删除已保存的凭证「${acc?.name || id}」吗？`)) return;
         try {
           await api(`/api/accounts/${encodeURIComponent(id)}`, { method: 'DELETE' });
-          toast('账号已删除');
+          toast('凭证已删除');
           renderAccountsTab(el);
         } catch (err) {
           toast(err.message, true);
@@ -251,19 +255,13 @@ async function renderAccountsTab(el) {
     })
   );
 
-  // Interactive OAuth Login PTY Flow
+  // Interactive OAuth Login PTY Flow (direct official `agy acp --login`, no token backup/capture)
   const panel = document.getElementById('oauth-login-panel');
   const screen = document.getElementById('oauth-term-screen');
   const urlBanner = document.getElementById('oauth-url-banner');
   const codeInput = document.getElementById('oauth-code-input');
 
-  document.getElementById('acc-oauth-login-btn').addEventListener('click', async () => {
-    try {
-      await api('/api/accounts/oauth/prepare', { method: 'POST', body: {} });
-    } catch (err) {
-      toast(`备份当前账号失败: ${err.message}`, true);
-      return;
-    }
+  document.getElementById('acc-oauth-login-btn').addEventListener('click', () => {
     panel.classList.remove('hidden');
     urlBanner.classList.add('hidden');
     detectedAuthUrl = '';
@@ -292,7 +290,7 @@ async function renderAccountsTab(el) {
             urlBanner.innerHTML = `<div class="row" style="justify-content:space-between; gap:8px; flex-wrap:wrap;"><span>检测到 Google 授权链接：</span><a class="btn btn-sm btn-primary" href="${escapeHtml(detectedAuthUrl)}" target="_blank" rel="noopener noreferrer">在新标签页打开授权 ↗</a></div>`;
           }
         } else if (msg.type === 'exit') {
-          loginTermBuf += `\n[登录进程已退出 code=${msg.code}，如已授权请点击下方「保存刚登录的账号」]\n`;
+          loginTermBuf += `\n[登录进程已退出 code=${msg.code}，请点击「登录完成，刷新状态」]\n`;
           screen.textContent = loginTermBuf;
         }
       } catch {}
@@ -322,21 +320,10 @@ async function renderAccountsTab(el) {
     }
   });
 
-  document.getElementById('oauth-capture-btn').addEventListener('click', async () => {
-    try {
-      const res = await api('/api/accounts/oauth/capture', {
-        method: 'POST',
-        body: {
-          name: document.getElementById('oauth-label-input').value.trim(),
-          note: document.getElementById('oauth-note-input').value.trim(),
-        },
-      });
-      closeLoginWs();
-      toast(`已保存并切换至账号: ${res.account?.name || res.account?.email || '新账号'}`);
-      renderAccountsTab(el);
-    } catch (err) {
-      toast(err.message, true);
-    }
+  document.getElementById('oauth-refresh-btn').addEventListener('click', async () => {
+    closeLoginWs();
+    await renderAccountsTab(el);
+    toast('已刷新本机 CLI 登录状态');
   });
 }
 

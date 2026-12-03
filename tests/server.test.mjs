@@ -15,9 +15,14 @@ import {
   verifySessionToken,
   writeAccessUrlFile,
 } from '../lib/auth.mjs';
-import { AccountManager } from '../lib/account-manager.mjs';
+import { AccountManager, NATIVE_OAUTH_ACCOUNT_ID } from '../lib/account-manager.mjs';
 import { AcpManager } from '../lib/acp-manager.mjs';
-import { parseCreditsOutput, parseUsageJson } from '../lib/cli-bridge.mjs';
+import {
+  clearQuotaCache,
+  getUsageQuota,
+  parseCreditsOutput,
+  parseUsageJson,
+} from '../lib/cli-bridge.mjs';
 import { StorageManager } from '../lib/storage-manager.mjs';
 import { createWsFrameParser, encodeWsFrame } from '../lib/terminal-manager.mjs';
 import { createAgyWebServer } from '../server.mjs';
@@ -303,14 +308,34 @@ rl.on('line', (line) => {
   }
 });
 
-test('Multi-account vault and multi-workspace management CRUD & security', async () => {
+test('Compliant native OAuth status, legacy OAuth vault purge, GEMINI_API_KEY switching, and workspace CRUD', async () => {
   const dirs = makeTempDirs();
   try {
-    // Seed a simulated live OAuth token file
+    // Seed a simulated native CLI OAuth token file AND legacy copied OAuth vault artifacts
     const oauthPath = path.join(dirs.appDataDir, 'antigravity-oauth-token');
     fs.writeFileSync(
       oauthPath,
       JSON.stringify({ token: 'secret-oauth-token-1', auth_method: 'oauth-personal', id_token_email: 'alice@example.com' }),
+      { mode: 0o600 }
+    );
+    const legacyTokensDir = path.join(dirs.appDataDir, 'web-accounts', 'tokens');
+    fs.mkdirSync(legacyTokensDir, { recursive: true });
+    const legacyOAuthFile = path.join(legacyTokensDir, 'acc-legacy-oauth.json');
+    fs.writeFileSync(legacyOAuthFile, JSON.stringify({ token: 'legacy-copied-oauth' }), { mode: 0o600 });
+    fs.writeFileSync(
+      path.join(dirs.appDataDir, 'web-accounts', 'accounts.json'),
+      JSON.stringify({
+        activeAccountId: 'acc-legacy-oauth',
+        accounts: [
+          {
+            id: 'acc-legacy-oauth',
+            name: 'Legacy OAuth',
+            email: 'alice@example.com',
+            authType: 'oauth',
+            lastUsedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ],
+      }),
       { mode: 0o600 }
     );
 
@@ -322,29 +347,54 @@ test('Multi-account vault and multi-workspace management CRUD & security', async
     });
     const accounts = new AccountManager({ appDataDir: dirs.appDataDir, storage });
 
-    // 1. Live OAuth account is auto-snapshotted and raw token is NEVER exposed
+    // 1. Legacy OAuth vault file is purged, native OAuth status is read-only & raw token is NEVER copied/exposed
+    assert.equal(fs.existsSync(legacyOAuthFile), false);
+    assert.match(fs.readFileSync(oauthPath, 'utf8'), /secret-oauth-token-1/);
     const list1 = accounts.listAccounts();
+    assert.equal(list1.activeAccountId, NATIVE_OAUTH_ACCOUNT_ID);
+    assert.equal(list1.liveOAuthLoggedIn, true);
     assert.equal(list1.accounts.length, 1);
+    assert.equal(list1.accounts[0].id, NATIVE_OAUTH_ACCOUNT_ID);
     assert.equal(list1.accounts[0].email, 'alice@example.com');
     assert.equal(list1.accounts[0].isActive, true);
+    assert.equal(list1.accounts[0].isSystem, true);
+    assert.equal(list1.accounts[0].loggedIn, true);
+    assert.equal(fs.readdirSync(legacyTokensDir).length, 0);
     assert.equal(JSON.stringify(list1).includes('secret-oauth-token-1'), false);
 
     // 2. Add a Gemini API Key account and switch to it
     const keyAcc = accounts.addApiKeyAccount({ name: 'Dev Key', apiKey: 'AIzaSyTestSecretKey123456', note: 'backup' });
     assert.equal(keyAcc.authType, 'gemini-api-key');
     assert.equal(JSON.stringify(keyAcc).includes('AIzaSyTestSecretKey123456'), false);
+    assert.equal(fs.readdirSync(legacyTokensDir).length, 1);
 
     const actKey = accounts.activateAccount(keyAcc.id);
     assert.equal(actKey.runtimeEnv.GEMINI_API_KEY, 'AIzaSyTestSecretKey123456');
     assert.equal(storage.readSettings().settings.modelProvider, 'gemini');
 
-    // 3. Switch back to OAuth account -> restores OAuth token & clears modelProvider
-    const actOauth = accounts.activateAccount(list1.accounts[0].id);
+    // 3. Simulate external CLI refresh of native OAuth token; switching back clears GEMINI_API_KEY without touching native OAuth file
+    fs.writeFileSync(
+      oauthPath,
+      JSON.stringify({ token: 'updated-by-official-cli', auth_method: 'oauth-personal', id_token_email: 'alice@example.com' }),
+      { mode: 0o600 }
+    );
+    const actOauth = accounts.activateAccount(NATIVE_OAUTH_ACCOUNT_ID);
     assert.equal(actOauth.runtimeEnv.GEMINI_API_KEY, undefined);
     assert.equal(storage.readSettings().settings.modelProvider, undefined);
-    assert.match(fs.readFileSync(oauthPath, 'utf8'), /secret-oauth-token-1/);
+    assert.match(fs.readFileSync(oauthPath, 'utf8'), /updated-by-official-cli/);
+    assert.equal(JSON.stringify(actOauth).includes('updated-by-official-cli'), false);
 
-    // 4. Multi-workspace add (with auto-create + trustedWorkspaces sync), update, browse, remove
+    // 4. Native CLI OAuth entry cannot be deleted; deleting active API key reverts cleanly to native CLI OAuth
+    assert.throws(() => accounts.deleteAccount(NATIVE_OAUTH_ACCOUNT_ID), /不可删除/);
+    accounts.activateAccount(keyAcc.id);
+    assert.equal(accounts.getRuntimeEnv().GEMINI_API_KEY, 'AIzaSyTestSecretKey123456');
+    const delRes = accounts.deleteAccount(keyAcc.id);
+    assert.equal(delRes.activeAccountId, NATIVE_OAUTH_ACCOUNT_ID);
+    assert.equal(delRes.runtimeEnv.GEMINI_API_KEY, undefined);
+    assert.equal(accounts.getRuntimeEnv().GEMINI_API_KEY, undefined);
+    assert.equal(storage.readSettings().settings.modelProvider, undefined);
+
+    // 5. Multi-workspace add (with auto-create + trustedWorkspaces sync), update, browse, remove
     const ws2Path = path.join(dirs.root, 'project-beta');
     const ws2 = storage.addWorkspace({
       path: ws2Path,
@@ -1304,6 +1354,124 @@ rl.on('line', (line) => {
   } finally {
     await app2.shutdown();
     await new Promise((resolve) => app2.server.close(resolve));
+    fs.rmSync(dirs.root, { recursive: true, force: true });
+  }
+});
+
+
+test('retires /api/accounts/oauth/* vault endpoints (410 Gone) and syncs runtimeEnv on API key delete', async () => {
+  const dirs = makeTempDirs();
+  const app = createAgyWebServer({
+    workspace: dirs.workspace,
+    token: 'oauth-gone-token',
+    tokenFilePath: path.join(dirs.root, '.auth-token'),
+    accessUrlFile: path.join(dirs.root, 'access-url.txt'),
+    storageOptions: {
+      appDataDir: dirs.appDataDir,
+      globalConfigDir: dirs.globalConfigDir,
+      globalAgentsSkillsDir: dirs.globalAgentsSkillsDir,
+    },
+  });
+  await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${app.server.address().port}`;
+  const headers = { Authorization: 'Bearer oauth-gone-token', 'Content-Type': 'application/json' };
+
+  try {
+    for (const endpoint of ['/api/accounts/oauth/prepare', '/api/accounts/oauth/capture']) {
+      const res = await fetch(`${base}${endpoint}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({}),
+      });
+      assert.equal(res.status, 410);
+      const payload = await res.json();
+      assert.equal(payload.code, 'OAUTH_VAULT_REMOVED');
+    }
+
+    const added = await fetch(`${base}/api/accounts/apikey`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: 'Overflow Key', apiKey: 'AIzaSyOverflowKey987654' }),
+    }).then((r) => r.json());
+    const keyId = added.account.id;
+    assert.ok(keyId);
+
+    const actRes = await fetch(`${base}/api/accounts/${encodeURIComponent(keyId)}/activate`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({}),
+    });
+    assert.equal(actRes.status, 200);
+    assert.equal(app.acp.runtimeEnv.GEMINI_API_KEY, 'AIzaSyOverflowKey987654');
+
+    const delRes = await fetch(`${base}/api/accounts/${encodeURIComponent(keyId)}`, {
+      method: 'DELETE',
+      headers,
+    });
+    assert.equal(delRes.status, 200);
+    const delPayload = await delRes.json();
+    assert.equal(delPayload.activeAccountId, NATIVE_OAUTH_ACCOUNT_ID);
+    assert.equal(app.acp.runtimeEnv.GEMINI_API_KEY, undefined);
+  } finally {
+    await app.shutdown();
+    await new Promise((resolve) => app.server.close(resolve));
+    fs.rmSync(dirs.root, { recursive: true, force: true });
+  }
+});
+
+test('getUsageQuota caches results and enforces forced-refresh cooldown', async () => {
+  const dirs = makeTempDirs();
+  const prevAgyBin = process.env.AGY_BIN;
+  const counterFile = path.join(dirs.root, 'calls.txt');
+  const fakeAgy = path.join(dirs.root, 'fake-agy-quota');
+
+  fs.writeFileSync(
+    fakeAgy,
+    `#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(counterFile)}, args.join(' ') + '\\n');
+if (args.includes('/usage')) {
+  console.log(JSON.stringify({
+    status: 'SUCCESS',
+    command: {
+      name: 'usage',
+      data: {
+        groups: [{ name: 'Gemini', buckets: [{ id: '5h', window: '5h', remaining_fraction: 0.9 }] }],
+      },
+    },
+  }));
+} else if (args.includes('/credits')) {
+  console.log(JSON.stringify({ status: 'SUCCESS', command: { name: 'credits', data: { remaining_credits: 500 } } }));
+}
+`,
+    { mode: 0o700 }
+  );
+
+  process.env.AGY_BIN = fakeAgy;
+  clearQuotaCache();
+  try {
+    const q1 = await getUsageQuota({ forceRefresh: false, cwd: dirs.workspace });
+    assert.equal(q1.ok, true);
+    assert.equal(q1.cached, false);
+    assert.equal(q1.credits.remaining, 500);
+
+    const callsAfterFirst = fs.readFileSync(counterFile, 'utf8').trim().split('\n').length;
+    assert.equal(callsAfterFirst, 2);
+
+    // Normal cached read returns without spawning agy
+    const q2 = await getUsageQuota({ forceRefresh: false, cwd: dirs.workspace });
+    assert.equal(q2.cached, true);
+    assert.equal(fs.readFileSync(counterFile, 'utf8').trim().split('\n').length, 2);
+
+    // Rapid forceRefresh within 15s cooldown also returns cached payload without spawning agy
+    const q3 = await getUsageQuota({ forceRefresh: true, cwd: dirs.workspace });
+    assert.equal(q3.cached, true);
+    assert.equal(fs.readFileSync(counterFile, 'utf8').trim().split('\n').length, 2);
+  } finally {
+    clearQuotaCache();
+    if (prevAgyBin === undefined) delete process.env.AGY_BIN;
+    else process.env.AGY_BIN = prevAgyBin;
     fs.rmSync(dirs.root, { recursive: true, force: true });
   }
 });

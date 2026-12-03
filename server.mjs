@@ -349,22 +349,15 @@ export function createAgyWebServer(options = {}) {
           return sendJson(res, 201, { ok: true, account, ...accounts.listAccounts() });
         }
 
-        if (pathname === '/api/accounts/oauth/prepare' && req.method === 'POST') {
-          return sendJson(res, 200, accounts.prepareOAuthLogin());
-        }
-
-        if (pathname === '/api/accounts/oauth/capture' && req.method === 'POST') {
-          const body = await readJsonBody(req);
-          const account = accounts.captureCurrentOAuthAccount(body);
-          const runtimeEnv = accounts.getRuntimeEnv();
-          acp.setRuntimeEnv?.(runtimeEnv);
-          cli.setCliRuntimeEnv(runtimeEnv);
-          cli.clearQuotaCache();
-          if (acp.getStatus?.().running && typeof acp.restart === 'function') {
-            await acp.restart().catch(() => {});
-          }
-          broadcastSse({ type: 'account_switched', account });
-          return sendJson(res, 200, { ok: true, account, ...accounts.listAccounts() });
+        if (
+          (pathname === '/api/accounts/oauth/prepare' || pathname === '/api/accounts/oauth/capture') &&
+          req.method === 'POST'
+        ) {
+          return sendJson(res, 410, {
+            error:
+              'Multi-account OAuth token backup/switching has been removed for Antigravity Terms of Service compliance. Use native CLI OAuth or an official GEMINI_API_KEY.',
+            code: 'OAUTH_VAULT_REMOVED',
+          });
         }
 
         if (pathname.startsWith('/api/accounts/') && req.method === 'POST') {
@@ -393,6 +386,9 @@ export function createAgyWebServer(options = {}) {
         if (pathname.startsWith('/api/accounts/') && req.method === 'DELETE') {
           const accId = pathname.slice('/api/accounts/'.length);
           const result = accounts.deleteAccount(accId);
+          const runtimeEnv = accounts.getRuntimeEnv();
+          acp.setRuntimeEnv?.(runtimeEnv);
+          cli.setCliRuntimeEnv(runtimeEnv);
           return sendJson(res, 200, { ...result, ...accounts.listAccounts() });
         }
 

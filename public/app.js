@@ -6,6 +6,7 @@ import {
   applySessionConfigOptions,
   clearSavedSession,
   hideAuthGate,
+  isQuotaStale,
   loadAccounts,
   loadQuota,
   loadWorkspaces,
@@ -140,7 +141,7 @@ function connectSse() {
         );
       } else if (payload.type === 'account_switched') {
         loadAccounts();
-        loadQuota({ refresh: true });
+        loadQuota();
       } else if (payload.type === 'workspaces_updated') {
         loadWorkspaces();
       }
@@ -357,9 +358,14 @@ async function bootstrap() {
 
   if (!window.__agyQuotaInterval) {
     window.__agyQuotaInterval = setInterval(() => {
-      if (!state.authenticated) return;
-      loadQuota({ refresh: true });
-    }, 180000);
+      if (!state.authenticated || document.hidden) return;
+      loadQuota();
+    }, 15 * 60_000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.authenticated && isQuotaStale(10 * 60_000)) {
+        loadQuota();
+      }
+    });
   }
 }
 
@@ -597,7 +603,7 @@ document.getElementById('new-chat-btn').addEventListener('click', async () => {
 });
 
 document.getElementById('quota-refresh-btn')?.addEventListener('click', () => {
-  loadQuota({ refresh: true });
+  loadQuota({ refresh: true, manual: true });
 });
 
 initGlisse();

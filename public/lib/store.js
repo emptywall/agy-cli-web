@@ -632,12 +632,29 @@ export function renderSidebarQuota() {
   }
 }
 
-export async function loadQuota({ refresh = false } = {}) {
+let lastQuotaFetchAt = 0;
+const CLIENT_QUOTA_MIN_REFRESH_MS = 30_000;
+
+export function isQuotaStale(maxAgeMs = 10 * 60_000) {
+  return !lastQuotaFetchAt || Date.now() - lastQuotaFetchAt >= maxAgeMs;
+}
+
+export async function loadQuota({ refresh = false, manual = false } = {}) {
   if (state.quotaLoading) return;
+  if (!manual && typeof document !== 'undefined' && document.hidden) return;
+  if (
+    !manual &&
+    refresh &&
+    lastQuotaFetchAt &&
+    Date.now() - lastQuotaFetchAt < CLIENT_QUOTA_MIN_REFRESH_MS
+  ) {
+    return;
+  }
   state.quotaLoading = true;
   renderSidebarQuota();
   try {
     state.quota = await api(`/api/system/quota${refresh ? '?refresh=1' : ''}`);
+    lastQuotaFetchAt = Date.now();
   } catch (err) {
     if (!state.quota) {
       state.quota = { ok: false, groups: [], error: err.message };
@@ -713,8 +730,9 @@ export async function activateAccount(accountId) {
   state.accounts = res.accounts || state.accounts;
   state.activeAccountId = res.activeAccountId || accountId;
   renderSidebarSwitchers();
-  toast(`已切换账号: ${res.account?.name || accountId}`);
-  loadQuota({ refresh: true });
+  toast(`已切换认证方式: ${res.account?.name || accountId}`);
+  lastQuotaFetchAt = 0;
+  loadQuota({ refresh: true, manual: true });
   return res;
 }
 

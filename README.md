@@ -20,10 +20,10 @@
 - **会话与产物管理**
   - 搜索、恢复、归档、重命名、删除历史会话，在线预览会话关联的 Brain 产物（`implementation_plan.md`、`walkthrough.md` 等）。
 
-- **多账号与多工作区**
-  - 多账号隔离保险库：支持 Google OAuth 交互式登录与快照切换，以及 `GEMINI_API_KEY` 账号配置（凭证文件 `0600` 权限，API 永不回传明文密钥）。
+- **认证切换与多工作区**
+  - 遵循 Antigravity 服务条款的合规认证管理：仅以只读方式读取本机官方 CLI (`agy`) 原生登录态，不拷贝、不覆写 OAuth Token，支持安全切换至用户自己的官方 `GEMINI_API_KEY`（凭证文件 `0600` 权限，API 永不回传明文密钥）。
   - 多工作区管理：可视化目录浏览、快速切换、置顶与 `trustedWorkspaces` 同步。
-  - 侧边栏实时展示 5 小时 / 周模型配额与 AI Credits 余额。
+  - 侧边栏按低频缓存机制按需展示 5 小时 / 周模型配额与 AI Credits 余额。
 
 - **扩展、规则与偏好设置**
   - 可视化管理 MCP 服务器（增删改、启停与 JSON 编辑）、插件列表以及全局/工作区级的 Skills、Rules、Hooks、Workflows 文件。
@@ -61,7 +61,7 @@
 ├── lib/
 │   ├── acp-manager.mjs      # agy acp 子进程生命周期、JSON-RPC、消息队列与权限审批
 │   ├── auth.mjs             # Token 加载、30 天 HMAC 签名会话与 Cookie 构造
-│   ├── account-manager.mjs  # 多账号隔离保险库（OAuth / GEMINI_API_KEY）
+│   ├── account-manager.mjs  # 合规认证状态读取（只读原生 CLI OAuth / GEMINI_API_KEY 切换）
 │   ├── cli-bridge.mjs       # agy CLI 子命令封装（models/agents/quota/mcp/plugin/update 等）
 │   ├── storage-manager.mjs  # 会话、配置、工作区文件、Git 与 web-prefs 持久化
 │   ├── terminal-manager.mjs # RFC 6455 WebSocket 帧解析与 PTY 进程管理
